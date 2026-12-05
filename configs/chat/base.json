@@ -1,0 +1,20 @@
+{
+  "vocab_size": 16384,
+  "context_length": 512,
+  "n_embed": 512,
+  "n_head": 8,
+  "n_blocks": 12,
+  "norm": "rmsnorm",
+  "mlp": "swiglu",
+  "pos": "rope",
+  "attn": "sdpa",
+  "tie_embeddings": true,
+  "device": "cuda",
+  "amp_dtype": "bf16",
+  "seed": 1337,
+  "compile": false,
+  "ckpt_dir": "${DATA_ROOT}/ckpts",
+  "log_dir": "${DATA_ROOT}/logs",
+  "use_wandb": false,
+  "wandb_project": "train-llm-from-scratch-chat"
+}

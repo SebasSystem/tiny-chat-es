@@ -1,0 +1,15 @@
+# CUDA 12.8 wheels: required for RTX 50-series (Blackwell, sm_120); works with
+# drivers that support CUDA >= 12.8 (e.g. 576.80).
+--extra-index-url https://download.pytorch.org/whl/cu128
+torch>=2.7,<2.12   # 2.11.x+cu128 verified on RTX 5060; PyPI wheels for Windows are CPU-only
+numpy>=1.26
+h5py>=3.10
+requests>=2.31
+tqdm>=4.66
+zstandard>=0.22
+tiktoken>=0.7
+datasets>=2.19
+tokenizers>=0.19
+transformers>=5.0
+sentencepiece>=0.2
+sacremoses>=0.1

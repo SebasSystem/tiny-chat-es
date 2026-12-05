@@ -1,0 +1,16 @@
+{
+  "train_path": "${DATA_ROOT}/datasets/chat_pretrain_train.h5",
+  "dev_path": "${DATA_ROOT}/datasets/chat_pretrain_dev.h5",
+  "batch_size": 16,
+  "grad_accum": 2,
+  "train_steps": 14000,
+  "eval_steps": 500,
+  "eval_iters": 20,
+  "warmup_steps": 500,
+  "lr": 0.0008,
+  "min_lr": 0.00008,
+  "weight_decay": 0.1,
+  "grad_clip": 1.0,
+  "out_ckpt": "${DATA_ROOT}/ckpts/chat_base.pt",
+  "save_every": 1000
+}

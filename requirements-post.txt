@@ -1,0 +1,20 @@
+# Post-training stack for the from-scratch SFT / RM / PPO / DPO / GRPO suite.
+# Targets CUDA 12.8 wheels (RTX 50-series / Blackwell sm_120 and newer). Install into a
+# fresh virtual environment, e.g. with uv:
+#
+#   uv venv .venv --python 3.12
+#   uv pip install -r requirements-post.txt
+#
+# torchrun (multi-GPU) ships with torch.
+
+--extra-index-url https://download.pytorch.org/whl/cu128
+
+torch>=2.7,<2.12   # 2.11.x+cu128 verified on RTX 5060; PyPI wheels for Windows are CPU-only
+numpy>=1.26
+h5py>=3.10
+requests>=2.31
+tqdm>=4.66
+tiktoken>=0.7
+zstandard>=0.22
+datasets>=2.19   # HuggingFace dataset downloads (Alpaca, HH-RLHF, GSM8K, ...)
+wandb>=0.17      # optional experiment logging (every script also writes JSONL)
