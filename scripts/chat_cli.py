@@ -9,6 +9,8 @@ Interactive:
     PYTHONPATH=. python scripts/chat_cli.py --ckpt data/ckpts/chat_sft.pt
 One-shot:
     PYTHONPATH=. python scripts/chat_cli.py --ckpt data/ckpts/chat_sft.pt --prompt "¿Cómo puedo limpiar el horno?"
+Exported weights (scripts/export_hf.py):
+    PYTHONPATH=. python scripts/chat_cli.py --ckpt data/hf_export
 Commands inside the REPL: /reset (clear the history), /exit.
 """
 
@@ -31,19 +33,75 @@ from src.post_training.chat_format import (
 ARCH_KEYS = ("n_head", "n_embed", "context_length", "vocab_size", "n_blocks")
 
 
+EXPORT_WEIGHTS = "model.safetensors"
+EXPORT_CONFIG = "config.json"
+EXPORT_TOKENIZER = "chat_bpe.json"
+
+
+def _export_dir(ckpt_path: str) -> str | None:
+    """The export directory for a Hugging Face export dir or ``.safetensors`` file, else ``None``."""
+    if os.path.isdir(ckpt_path):
+        return ckpt_path
+    if ckpt_path.endswith(".safetensors"):
+        return os.path.dirname(ckpt_path) or "."
+    return None
+
+
+def resolve_tokenizer_path(ckpt_path: str, tokenizer: str | None) -> str | None:
+    """An explicit ``tokenizer`` wins; else the ``chat_bpe.json`` shipped next to an export; else ``None``."""
+    if tokenizer:
+        return tokenizer
+    d = _export_dir(ckpt_path)
+    if d is not None and os.path.isfile(os.path.join(d, EXPORT_TOKENIZER)):
+        return os.path.join(d, EXPORT_TOKENIZER)
+    return None
+
+
+def _build_model(cfg) -> Transformer:
+    return Transformer(n_head=cfg["n_head"], n_embed=cfg["n_embed"], context_length=cfg["context_length"],
+                       vocab_size=cfg["vocab_size"], N_BLOCKS=cfg["n_blocks"], **arch_kwargs(cfg))
+
+
+def _load_safetensors(ckpt_path: str, config_path: str | None):
+    from safetensors.torch import load_file
+
+    d = _export_dir(ckpt_path)
+    weights = os.path.join(ckpt_path, EXPORT_WEIGHTS) if os.path.isdir(ckpt_path) else ckpt_path
+    cfg_file = config_path or os.path.join(d, EXPORT_CONFIG)
+    if not os.path.isfile(cfg_file):
+        cfg_file = os.path.join("configs", "chat", "base.json")
+    with open(cfg_file, encoding="utf-8") as f:
+        cfg = json.load(f)
+    model = _build_model(cfg)
+    state = {k.removeprefix("module."): v for k, v in load_file(weights).items()}
+    tied = bool(arch_kwargs(cfg)["tie_embeddings"])
+    missing, unexpected = model.load_state_dict(state, strict=False)
+    allowed = {"lm_head.weight"} if tied else set()
+    if unexpected or set(missing) - allowed:
+        raise RuntimeError(f"{weights}: missing keys {sorted(set(missing) - allowed)}, unexpected {sorted(unexpected)}")
+    if tied:
+        model.lm_head.weight = model.token_embed.weight  # the export stores the shared matrix once
+    return model, cfg
+
+
 def load_chat_model(ckpt_path: str, device: str = "cpu", config_path: str | None = None):
     """
-    Load a checkpoint saved by pretraining/SFT. The architecture comes from the checkpoint's
-    ``cfg`` when it has the model keys, else from ``config_path`` (default ``configs/chat/base.json``).
+    Load a checkpoint saved by pretraining/SFT (``.pt``), or a Hugging Face export written by
+    ``scripts/export_hf.py`` (a directory with ``config.json`` + ``model.safetensors``, or the
+    ``.safetensors`` file itself). For ``.pt`` the architecture comes from the checkpoint's ``cfg``
+    when it has the model keys, else from ``config_path`` (default ``configs/chat/base.json``); for an
+    export it comes from ``config_path`` or the export's ``config.json``.
     Returns ``(model in eval mode, cfg dict)``.
     """
+    if _export_dir(ckpt_path) is not None:
+        model, cfg = _load_safetensors(ckpt_path, config_path)
+        return model.to(device).eval(), cfg
     ck = torch.load(ckpt_path, map_location="cpu", weights_only=False)
     cfg = ck.get("cfg") if isinstance(ck, dict) else None
     if not isinstance(cfg, dict) or not all(k in cfg for k in ARCH_KEYS):
         with open(config_path or os.path.join("configs", "chat", "base.json"), encoding="utf-8") as f:
             cfg = json.load(f)
-    model = Transformer(n_head=cfg["n_head"], n_embed=cfg["n_embed"], context_length=cfg["context_length"],
-                        vocab_size=cfg["vocab_size"], N_BLOCKS=cfg["n_blocks"], **arch_kwargs(cfg))
+    model = _build_model(cfg)
     state = ck["model_state_dict"] if "model_state_dict" in ck else ck
     model.load_state_dict({k.removeprefix("module."): v for k, v in state.items()})
     return model.to(device).eval(), cfg
@@ -132,9 +190,10 @@ class ChatSession:
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--ckpt", default=os.path.join("data", "ckpts", "chat_sft.pt"))
+    p.add_argument("--ckpt", default=os.path.join("data", "ckpts", "chat_sft.pt"),
+                   help=".pt checkpoint, or a Hugging Face export dir / .safetensors (scripts/export_hf.py)")
     p.add_argument("--config", default=None, help="model config JSON if the ckpt has none (configs/chat/base.json)")
-    p.add_argument("--tokenizer", default=None, help="default: <data>/tokenizers/chat_bpe.json")
+    p.add_argument("--tokenizer", default=None, help="default: chat_bpe.json of an export dir, else <data>/tokenizers/chat_bpe.json")
     p.add_argument("--prompt", default=None, help="one-shot question; omit for the interactive REPL")
     p.add_argument("--system", default=DEFAULT_SYSTEM_PROMPT, help="system prompt ('' for none)")
     p.add_argument("--max_new_tokens", type=int, default=256)
@@ -146,7 +205,7 @@ def main():
     p.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     args = p.parse_args()
 
-    tok = ChatTokenizer.from_file(args.tokenizer)
+    tok = ChatTokenizer.from_file(resolve_tokenizer_path(args.ckpt, args.tokenizer))
     model, cfg = load_chat_model(args.ckpt, args.device, args.config)
     n = sum(x.numel() for x in model.parameters())
     print(f"loaded {args.ckpt} ({n / 1e6:.1f}M params) on {args.device} | T={args.temperature} "

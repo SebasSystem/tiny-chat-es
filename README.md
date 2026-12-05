@@ -55,6 +55,17 @@ Timings measured on an RTX 5060 Laptop GPU (8 GB).
 
 **Scaling up**: the code does not change. Increase the model size in `configs\chat\base.json` (`n_embed`, `n_head`, `n_blocks`, `context_length`), and the data and steps in `configs\chat\pretrain.json` / `configs\chat\sft.json` (plus `--fineweb_tokens` in step 1).
 
+### Pretrained weights
+
+The trained chat model is published on Hugging Face: [`SebastianMD/tiny-chat-es`](https://huggingface.co/SebastianMD/tiny-chat-es) (CC BY-NC-SA 3.0, non-commercial). Use it without training anything:
+
+```powershell
+hf download SebastianMD/tiny-chat-es --local-dir data\hf_export
+llm scripts\chat_cli.py --ckpt data\hf_export   # or: llm web\server.py --ckpt data\hf_export
+```
+
+To export your own checkpoint in the same format (`model.safetensors` + `config.json` + `chat_bpe.json` + model card), run `llm scripts\export_hf.py` (writes `data\hf_export`, verifies identical logits and scans for personal paths).
+
 ### Project map
 
 | Stage | Files |

@@ -87,11 +87,15 @@ class ModelBackend:
                  repetition_penalty: float = 1.1, max_new_tokens: int = 256):
         if str(REPO_ROOT) not in sys.path:
             sys.path.insert(0, str(REPO_ROOT))
-        from scripts.chat_cli import generate_reply, load_chat_model
+        from scripts.chat_cli import (
+            generate_reply,
+            load_chat_model,
+            resolve_tokenizer_path,
+        )
         from src.post_training.chat_format import DEFAULT_SYSTEM_PROMPT, ChatTokenizer
 
         self._generate_reply = generate_reply
-        self.tok = ChatTokenizer.from_file(tokenizer)
+        self.tok = ChatTokenizer.from_file(resolve_tokenizer_path(ckpt, tokenizer))
         self.model, cfg = load_chat_model(ckpt, device, config)
         self.context_length = cfg["context_length"]
         self.device = device
@@ -293,9 +297,10 @@ def make_server(app: ChatApp, host: str = "127.0.0.1", port: int = 8000) -> Thre
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--port", type=int, default=8000)
-    p.add_argument("--ckpt", default=os.path.join("data", "ckpts", "chat_sft.pt"))
+    p.add_argument("--ckpt", default=os.path.join("data", "ckpts", "chat_sft.pt"),
+                   help=".pt checkpoint, or a Hugging Face export dir / .safetensors (scripts/export_hf.py)")
     p.add_argument("--config", default=None, help="model config JSON if the ckpt has none")
-    p.add_argument("--tokenizer", default=None, help="default: <data>/tokenizers/chat_bpe.json")
+    p.add_argument("--tokenizer", default=None, help="default: chat_bpe.json of an export dir, else <data>/tokenizers/chat_bpe.json")
     p.add_argument("--device", default=None, help="default: cuda if available, else cpu")
     p.add_argument("--system", default=None, help="system prompt ('' for none; default: built-in)")
     p.add_argument("--temperature", type=float, default=0.7)
