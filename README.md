@@ -2,6 +2,12 @@
 
 A 47M-parameter Spanish chat model trained from scratch on one laptop GPU: general Spanish pretraining, then supervised fine-tuning (SFT) on multi-turn conversations, served through a terminal chat and a local web UI.
 
+<p align="center">
+  <img src="assets/screenshots/tiny-chat-home-dark.png" width="49%" alt="Tiny Chat home screen in dark theme: animated orb, greeting, message box and suggestion cards">
+  <img src="assets/screenshots/tiny-chat-conversation-light.png" width="49%" alt="Tiny Chat in light theme: a two-turn Spanish conversation with the real 47M model">
+</p>
+<p align="center"><em>Home screen (dark theme) · Real conversation with the 47M model (light theme)</em></p>
+
 > Built on [FareedKhan-dev/train-llm-from-scratch](https://github.com/FareedKhan-dev/train-llm-from-scratch) (MIT). See [Original project](#original-project).
 
 **Data and licenses**
